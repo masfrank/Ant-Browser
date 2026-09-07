@@ -80,6 +80,10 @@ func (m *SingBoxManager) resolveBinary() (string, error) {
 }
 
 func (m *SingBoxManager) buildConfig(key string, outbound map[string]interface{}, port int, dnsServers string) (string, error) {
+	return m.buildConfigWithOutbounds(key, []interface{}{outbound}, "proxy-out", port, dnsServers)
+}
+
+func (m *SingBoxManager) buildConfigWithOutbounds(key string, outbounds []interface{}, routeOutbound string, port int, dnsServers string) (string, error) {
 	baseDir := m.resolveWorkdir(key)
 	if err := os.MkdirAll(baseDir, 0755); err != nil {
 		return "", err
@@ -89,8 +93,7 @@ func (m *SingBoxManager) buildConfig(key string, outbound map[string]interface{}
 	// 保证节点域名用订阅指定 DNS 解析（否则会落到公共 DNS）。
 	dnsSection, resolverTag := buildSingBoxDNSConfig(dnsServers)
 	if resolverTag != "" {
-		outbound = cloneStringInterfaceMap(outbound)
-		outbound["domain_resolver"] = resolverTag
+		outbounds = withSingBoxDomainResolver(outbounds, resolverTag)
 	}
 
 	cfg := map[string]interface{}{
@@ -108,13 +111,10 @@ func (m *SingBoxManager) buildConfig(key string, outbound map[string]interface{}
 				"listen_port": port,
 			},
 		},
-		"outbounds": []interface{}{
-			outbound,
-			map[string]interface{}{
-				"type": "direct",
-				"tag":  "direct",
-			},
-		},
+		"outbounds": append(cloneInterfaceSlice(outbounds), map[string]interface{}{
+			"type": "direct",
+			"tag":  "direct",
+		}),
 		"route": map[string]interface{}{
 			"default_domain_resolver": "public-dns",
 			"rules": []interface{}{
@@ -124,7 +124,7 @@ func (m *SingBoxManager) buildConfig(key string, outbound map[string]interface{}
 				},
 				map[string]interface{}{
 					"inbound":  []string{"socks-in"},
-					"outbound": "proxy-out",
+					"outbound": routeOutbound,
 				},
 			},
 		},
@@ -140,6 +140,24 @@ func (m *SingBoxManager) buildConfig(key string, outbound map[string]interface{}
 		return "", err
 	}
 	return cfgPath, nil
+}
+
+// withSingBoxDomainResolver 给每个出站挂上订阅 DNS 的解析器标签。
+// 链式代理有多个出站，每一跳的服务器域名都要用订阅指定 DNS 解析，
+// 只给最终落地节点挂会让第一跳仍然落到公共 DNS。
+func withSingBoxDomainResolver(outbounds []interface{}, resolverTag string) []interface{} {
+	resolved := make([]interface{}, 0, len(outbounds))
+	for _, item := range outbounds {
+		outbound, ok := item.(map[string]interface{})
+		if !ok || outbound["type"] == "direct" {
+			resolved = append(resolved, item)
+			continue
+		}
+		clone := cloneStringInterfaceMap(outbound)
+		clone["domain_resolver"] = resolverTag
+		resolved = append(resolved, clone)
+	}
+	return resolved
 }
 
 func defaultSingBoxDNSConfig() map[string]interface{} {
