@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ConfirmModal, toast } from '../../../shared/components'
 import type { SortOrder } from '../../../shared/components/Table'
-import type { BrowserProxy, BrowserProxyVirtualGroup, ProxyIPHealthResult, ProxyMissingCleanupResult } from '../types'
-import { cleanupMissingProxies, fetchBrowserProxies, fetchBrowserProxyGroups, fetchBrowserProxyVirtualGroups, fetchBrowserSettings, saveBrowserProxies, updateProxySourceConfig } from '../api'
+import type { BrowserProxy, BrowserProxyVirtualGroup, ProxyGroupConnectorApplyResult, ProxyGroupConnectorState, ProxyIPHealthResult, ProxyMissingCleanupResult } from '../types'
+import { cleanupMissingProxies, fetchBrowserProxies, fetchBrowserProxyGroups, fetchBrowserProxyVirtualGroups, fetchBrowserSettings, fetchProxyGroupConnectors, saveProxyGroupConnectors, saveBrowserProxies, updateProxySourceConfig, verifyProxyGroupConnectors } from '../api'
 import {
   buildChainImportCandidate,
   buildDirectImportCandidate,
@@ -34,6 +34,7 @@ import { ProxyPoolCheckSettingsModal } from './proxyPool/ProxyPoolCheckSettingsM
 import { ProxyPoolUsageGuideModal } from './proxyPool/ProxyPoolUsageGuideModal'
 import { ProxySourceRefreshModal } from './proxyPool/ProxySourceRefreshModal'
 import { ProxyCoreDownloadModal } from './proxyPool/ProxyCoreDownloadModal'
+import { ProxyGroupKernelModal } from './proxyPool/ProxyGroupKernelModal'
 import { useProxySourceRefresh } from './proxyPool/useProxySourceRefresh'
 import { useProxyImportFlow } from './proxyPool/useProxyImportFlow'
 import { selectUsableProxies, useProxySpeedStore } from '../proxySpeedStore'
@@ -57,6 +58,12 @@ export function ProxyPoolPage() {
   const [loading, setLoading] = useState(true)
   const [usageGuideOpen, setUsageGuideOpen] = useState(false)
   const [sourceManagerOpen, setSourceManagerOpen] = useState(false)
+  const [groupKernelOpen, setGroupKernelOpen] = useState(false)
+  const [groupConnectorStates, setGroupConnectorStates] = useState<ProxyGroupConnectorState[]>([])
+  const [groupConnectorResult, setGroupConnectorResult] = useState<ProxyGroupConnectorApplyResult | null>(null)
+  const [groupConnectorLoading, setGroupConnectorLoading] = useState(false)
+  const [groupConnectorSaving, setGroupConnectorSaving] = useState(false)
+  const [groupConnectorVerifying, setGroupConnectorVerifying] = useState(false)
   const {
     coreDownloadOpen,
     coreDownloadType,
@@ -433,6 +440,58 @@ export function ProxyPoolPage() {
     handleDeleteConfirm,
   } = useProxyDeleteFlow({ proxies, saveProxies, removeSelectedId })
 
+  const openGroupKernel = useCallback(async () => {
+    setGroupKernelOpen(true)
+    setGroupConnectorResult(null)
+    setGroupConnectorLoading(true)
+    try {
+      setGroupConnectorStates(await fetchProxyGroupConnectors())
+    } catch (error: any) {
+      toast.error(error?.message || '读取分组内核失败')
+    } finally {
+      setGroupConnectorLoading(false)
+    }
+  }, [])
+
+  const handleSaveGroupConnectors = useCallback(
+    async (overrides: Record<string, string>) => {
+      setGroupConnectorSaving(true)
+      try {
+        const result = await saveProxyGroupConnectors(overrides)
+        setGroupConnectorResult(result)
+        setGroupConnectorStates(await fetchProxyGroupConnectors())
+        if (result.persistVerified && result.allGroupsApplied) {
+          toast.success('分组内核已生效')
+        } else {
+          toast.warning('分组内核已保存，但有节点在当前栈无法解析')
+        }
+        await reloadPoolState()
+      } catch (error: any) {
+        toast.error(error?.message || '保存分组内核失败')
+      } finally {
+        setGroupConnectorSaving(false)
+      }
+    },
+    [reloadPoolState],
+  )
+
+  const handleVerifyGroupConnectors = useCallback(async () => {
+    setGroupConnectorVerifying(true)
+    try {
+      const result = await verifyProxyGroupConnectors(groupConnectorStates.map(state => state.groupName), true)
+      setGroupConnectorResult(result)
+      if (result.allGroupsApplied) {
+        toast.success('深验证通过：内核已真实拉起')
+      } else {
+        toast.warning('深验证发现节点无法启动，请查看结果')
+      }
+    } catch (error: any) {
+      toast.error(error?.message || '验证分组内核失败')
+    } finally {
+      setGroupConnectorVerifying(false)
+    }
+  }, [groupConnectorStates])
+
   const openVirtualGroupMembers = (record: ProxyDisplayInfo) => {
     if (!record.isVirtual) return
     const displayById = new Map(
@@ -468,6 +527,7 @@ export function ProxyPoolPage() {
         onOpenImport={() => setImportModalOpen(true)}
         onOpenVirtualGroups={() => navigate('/browser/proxy-virtual-groups')}
         onOpenCoreDownload={() => openCoreDownload()}
+        onOpenGroupKernel={() => void openGroupKernel()}
         onRefreshAllSources={() => void handleRefreshAllSources(false)}
         onTestAll={() => void handleTestAll(filteredList.filter(record => !record.isVirtual))}
         refreshingAllSources={refreshingAllSources}
@@ -656,6 +716,18 @@ export function ProxyPoolPage() {
         onFilterAvailableOnlyChange={setFilterAvailableOnly}
         onCheckSettingsChange={setCheckSettings}
         onCheckTargetsTextChange={setCheckTargetsText}
+      />
+
+      <ProxyGroupKernelModal
+        open={groupKernelOpen}
+        loading={groupConnectorLoading}
+        result={groupConnectorResult}
+        saving={groupConnectorSaving}
+        states={groupConnectorStates}
+        verifying={groupConnectorVerifying}
+        onClose={() => setGroupKernelOpen(false)}
+        onSave={handleSaveGroupConnectors}
+        onVerifyDeep={() => void handleVerifyGroupConnectors()}
       />
 
       <ProxyCoreDownloadModal

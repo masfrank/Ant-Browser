@@ -1,7 +1,6 @@
 package backend
 
 import (
-	"ant-chrome/backend/internal/config"
 	"ant-chrome/backend/internal/proxy"
 	"context"
 	"encoding/base64"
@@ -100,7 +99,9 @@ func (a *App) clashSubscriptionProxyClient(proxyID string) (*http.Client, error)
 	if !found {
 		return nil, fmt.Errorf("拉取代理不存在或配置为空")
 	}
-	connectorType := config.NormalizeBrowserConnectorType(a.config.Browser.DefaultConnectorType)
+	// 拉取代理自己属于哪个分组就用哪个分组的连接栈，否则 mihomo 分组的节点
+	// 在 xray 全局栈下会报“协议不属于当前连接栈”，导致订阅永远拉不下来。
+	connectorType := a.connectorTypeForProxy(proxies, proxyID)
 	return proxy.BuildProxyHTTPClient("", proxyID, proxies, a.xrayMgr, a.singboxMgr, a.clashMgr, a.mieruMgr, connectorType, clashSubscriptionTimeout)
 }
 

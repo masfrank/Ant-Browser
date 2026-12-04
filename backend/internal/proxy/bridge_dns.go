@@ -195,6 +195,10 @@ func buildMihomoDNSConfig(raw string) map[string]interface{} {
 		dns["proxy-server-nameserver"] = cfg.ProxyServerNameserver
 	}
 	if len(cfg.FallbackFilter) > 0 {
+		// 单节点桥接只有 MATCH 规则，不做 geo 分流，也不带 MMDB 数据。
+		// 若沿用订阅里的 geoip: true，内核会为了校验配置去联网下载 GeoIP 数据，
+		// 下载失败时整份配置校验直接失败、桥接起不来（表现为 mixed-port 未就绪）。
+		cfg.FallbackFilter["geoip"] = false
 		dns["fallback-filter"] = cfg.FallbackFilter
 	}
 	return dns

@@ -27,12 +27,13 @@ func (a *App) unifiedProxyCoreHTTPClientForProxyID(timeout time.Duration, proxyC
 	connectorType := config.BrowserConnectorXray
 	var proxies []config.BrowserProxy
 	if a.config != nil {
-		connectorType = config.NormalizeBrowserConnectorType(a.config.Browser.DefaultConnectorType)
 		if a.browserMgr != nil {
 			proxies = a.getLatestProxies()
 		} else {
 			proxies = a.config.Browser.Proxies
 		}
+		// 下载内核也可选池内节点：节点属于哪个分组就按哪个分组的连接栈解析。
+		connectorType = a.connectorTypeForProxyConfig(proxies, rawProxyID, rawProxyConfig)
 	}
 	if rawProxyID != "" {
 		found := false

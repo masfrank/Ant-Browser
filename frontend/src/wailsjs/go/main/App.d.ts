@@ -298,6 +298,12 @@ export function BrowserProxyListByGroup(arg1:string):Promise<Array<config.Browse
 
 export function BrowserProxyListGroups():Promise<Array<string>>;
 
+export function BrowserProxyGroupConnectors():Promise<Array<backend.ProxyGroupConnectorState>>;
+
+export function SaveBrowserProxyGroupConnectors(arg1:Record<string, string>):Promise<backend.ProxyGroupConnectorApplyResult>;
+
+export function VerifyBrowserProxyGroupConnectors(arg1:Array<string>, arg2:boolean):Promise<backend.ProxyGroupConnectorApplyResult>;
+
 export function BrowserProxyProbeBrowserPage(arg1:backend.ProxyBrowserProbeRequest):Promise<backend.ProxyBrowserProbeResult>;
 
 export function BrowserProxyRefreshSource(arg1:string,arg2:string):Promise<backend.ProxySourceRefreshResult>;

@@ -2,6 +2,7 @@ package backend
 
 import (
 	"ant-chrome/backend/internal/browser"
+	"ant-chrome/backend/internal/config"
 	"ant-chrome/backend/internal/logger"
 	"fmt"
 	"sort"
@@ -26,7 +27,7 @@ func (a *App) resolveDynamicBrowserStartProxy(profileID string, profile *Browser
 	maxTestAge := a.dynamicProxyMaxTestAge()
 	groupName := browser.NormalizeProxyGroupName(profile.ProxyGroupName)
 	virtualGroup, isVirtualGroup := a.findProxyVirtualGroup(groupName)
-	candidates := selectDynamicBrowserProxyCandidates(proxies, groupName, maxTestAge, a.defaultProxyConnectorType())
+	candidates := selectDynamicBrowserProxyCandidates(proxies, groupName, maxTestAge, a.connectorTypeForProxyRecord)
 	allDegraded := false
 	if isVirtualGroup {
 		virtualGroup = browser.ResolveProxyVirtualGroup(virtualGroup, proxies)
@@ -135,19 +136,22 @@ func (a *App) selectVirtualDynamicBrowserProxyCandidates(proxies []BrowserProxy,
 	// 降级判定覆盖全部成员：成员当前不可测速（结果过期/失败）并不等于它没有降级，
 	// 只按“可测速成员”计数会漏报全组降级，把明确拒绝退化成普通“没有可用节点”。
 	degradedCount := 0
-	for proxyID := range memberIDs {
-		if a.memberStateDegraded(proxyID, states) {
+	for _, proxy := range proxies {
+		if _, ok := memberIDs[strings.ToLower(strings.TrimSpace(proxy.ProxyId))]; !ok {
+			continue
+		}
+		if a.memberStateDegraded(proxy, states) {
 			degradedCount++
 		}
 	}
 
-	available := selectDynamicBrowserProxyCandidates(proxies, "", maxTestAge, a.defaultProxyConnectorType())
+	available := selectDynamicBrowserProxyCandidates(proxies, "", maxTestAge, a.connectorTypeForProxyRecord)
 	candidates := make([]BrowserProxy, 0, len(memberIDs))
 	for _, candidate := range available {
 		if _, exists := memberIDs[strings.ToLower(strings.TrimSpace(candidate.ProxyId))]; !exists {
 			continue
 		}
-		if a.memberStateDegraded(candidate.ProxyId, states) {
+		if a.memberStateDegraded(candidate, states) {
 			continue
 		}
 		candidates = append(candidates, candidate)
@@ -166,20 +170,23 @@ func (a *App) selectVirtualDynamicBrowserProxyCandidates(proxies []BrowserProxy,
 }
 
 // memberStateDegraded 成员是否被明确标记为降级/恢复观察（跨栈状态不算）。
-func (a *App) memberStateDegraded(proxyID string, states map[string]browser.ProxyVirtualGroupMemberState) bool {
+func (a *App) memberStateDegraded(proxy BrowserProxy, states map[string]browser.ProxyVirtualGroupMemberState) bool {
 	if states == nil {
 		return false
 	}
-	row, exists := states[strings.ToLower(strings.TrimSpace(proxyID))]
-	if !exists || !a.memberStateMatchesConnector(row) {
+	row, exists := states[strings.ToLower(strings.TrimSpace(proxy.ProxyId))]
+	if !exists || !a.memberStateMatchesConnectorFor(row, proxy) {
 		return false
 	}
 	return row.State == browser.MemberStateDegraded || row.State == browser.MemberStateRecovering
 }
 
-func selectDynamicBrowserProxyCandidates(proxies []BrowserProxy, groupName string, maxTestAge time.Duration, connectorType string) []BrowserProxy {
+func selectDynamicBrowserProxyCandidates(proxies []BrowserProxy, groupName string, maxTestAge time.Duration, connectorFor func(BrowserProxy) string) []BrowserProxy {
 	if maxTestAge <= 0 {
 		maxTestAge = defaultDynamicProxyMaxTestAge
+	}
+	if connectorFor == nil {
+		connectorFor = func(BrowserProxy) string { return config.BrowserConnectorXray }
 	}
 	groupName = browser.NormalizeProxyGroupName(groupName)
 	checkedAt := time.Now()
@@ -192,7 +199,7 @@ func selectDynamicBrowserProxyCandidates(proxies []BrowserProxy, groupName strin
 		if groupName != "" && !strings.EqualFold(strings.TrimSpace(item.GroupName), groupName) {
 			continue
 		}
-		if !item.LastTestOk || item.LastLatencyMs < 0 || !proxySpeedResultMatchesConnector(item, connectorType) || !isDynamicProxyTestFresh(item.LastTestedAt, checkedAt, maxTestAge) {
+		if !item.LastTestOk || item.LastLatencyMs < 0 || !proxySpeedResultMatchesConnector(item, connectorFor(item)) || !isDynamicProxyTestFresh(item.LastTestedAt, checkedAt, maxTestAge) {
 			continue
 		}
 		candidates = append(candidates, item)

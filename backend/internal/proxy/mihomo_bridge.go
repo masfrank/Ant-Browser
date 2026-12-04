@@ -137,23 +137,32 @@ func (m *ClashManager) ensureNodeBridgeContext(ctx context.Context, proxyConfig 
 	cmd := exec.Command(binaryPath, "-f", cfgPath, "-d", filepath.Dir(cfgPath))
 	hideWindow(cmd)
 	cmd.Dir = filepath.Dir(cfgPath)
-	stderrPath := filepath.Join(filepath.Dir(cfgPath), "mihomo-stderr.log")
-	stderrFile, _ := os.Create(stderrPath)
+	// mihomo 的日志（含配置校验失败原因）走 stdout，只收 stderr 会丢光关键信息。
+	stdoutPath := filepath.Join(filepath.Dir(cfgPath), "mihomo-stdout.log")
+	stdoutFile, _ := os.Create(stdoutPath)
+	if stdoutFile != nil {
+		cmd.Stdout = stdoutFile
+	}
+	stderrFile, _ := os.Create(filepath.Join(filepath.Dir(cfgPath), "mihomo-stderr.log"))
 	if stderrFile != nil {
 		cmd.Stderr = stderrFile
 	}
-	if err := cmd.Start(); err != nil {
+	closeLogFiles := func() {
+		if stdoutFile != nil {
+			stdoutFile.Close()
+		}
 		if stderrFile != nil {
 			stderrFile.Close()
 		}
+	}
+	if err := cmd.Start(); err != nil {
+		closeLogFiles()
 		return "", "", fmt.Errorf("mihomo 启动失败: %w", err)
 	}
 	if err := ctx.Err(); err != nil {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
-		if stderrFile != nil {
-			stderrFile.Close()
-		}
+		closeLogFiles()
 		return "", "", err
 	}
 	bridge := &MihomoNodeBridge{NodeKey: key, Port: port, ControllerPort: controllerPort, Cmd: cmd, Pid: cmd.Process.Pid, ConfigPath: cfgPath, Running: true, LastUsedAt: time.Now(), ExitDone: make(chan struct{})}
@@ -162,29 +171,21 @@ func (m *ClashManager) ensureNodeBridgeContext(ctx context.Context, proxyConfig 
 	}
 	m.watchMihomoNodeBridge(bridge)
 	if err := waitTCPPortReadyContext(ctx, "127.0.0.1", port, 10*time.Second); err != nil {
-		if stderrFile != nil {
-			stderrFile.Close()
-		}
+		closeLogFiles()
 		_ = cmd.Process.Kill()
-		return "", "", fmt.Errorf("mihomo mixed-port 未就绪: %w", err)
+		return "", "", mihomoStartError("mihomo mixed-port 未就绪", stdoutPath, err)
 	}
 	if err := waitTCPPortReadyContext(ctx, "127.0.0.1", controllerPort, 10*time.Second); err != nil {
-		if stderrFile != nil {
-			stderrFile.Close()
-		}
+		closeLogFiles()
 		_ = cmd.Process.Kill()
-		return "", "", fmt.Errorf("mihomo 控制端口未就绪: %w", err)
+		return "", "", mihomoStartError("mihomo 控制端口未就绪", stdoutPath, err)
 	}
 	if err := ctx.Err(); err != nil {
 		m.discardMihomoNodeBridge(key, bridge)
-		if stderrFile != nil {
-			stderrFile.Close()
-		}
+		closeLogFiles()
 		return "", "", err
 	}
-	if stderrFile != nil {
-		stderrFile.Close()
-	}
+	closeLogFiles()
 	m.registerMihomoNodeBridge(key, bridge)
 	if err := ctx.Err(); err != nil {
 		m.discardMihomoNodeBridge(key, bridge)
@@ -520,6 +521,37 @@ func (m *ClashManager) resolveMihomoWorkdir(key string) string {
 		root = apppath.Resolve(m.AppRoot, root)
 	}
 	return filepath.Join(root, "_mihomo", key)
+}
+
+// mihomoStartError 把内核日志里的真实报错拼进错误信息。
+// 端口未就绪只是表象，“configuration file test failed”这类根因只写在内核日志里。
+func mihomoStartError(prefix string, logPath string, cause error) error {
+	if summary := latestMihomoErrorSummary(logPath); summary != "" {
+		return fmt.Errorf("%s: %s", prefix, summary)
+	}
+	return fmt.Errorf("%s: %w", prefix, cause)
+}
+
+func latestMihomoErrorSummary(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		line := strings.TrimSpace(lines[i])
+		if line == "" || !strings.Contains(line, "level=error") {
+			continue
+		}
+		if idx := strings.Index(line, "msg="); idx >= 0 {
+			line = strings.Trim(strings.TrimSpace(line[idx+len("msg="):]), `"`)
+		}
+		if len([]rune(line)) > 200 {
+			line = string([]rune(line)[:200]) + "..."
+		}
+		return line
+	}
+	return ""
 }
 
 func waitTCPPortReady(host string, port int, timeout time.Duration) error {

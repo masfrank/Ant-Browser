@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"ant-chrome/backend/internal/apppath"
+	"ant-chrome/backend/internal/config"
 	"ant-chrome/backend/internal/fsutil"
 )
 
@@ -55,23 +56,36 @@ func proxyCoreIsActive(a *App, spec proxyCoreSpec) bool {
 	if a == nil || a.config == nil {
 		return false
 	}
-	current := strings.ToLower(strings.TrimSpace(a.config.Browser.DefaultConnectorType))
-	if current == "" {
-		current = "xray"
-	}
+	// 分组连接栈下可能同时存在两套栈（例如全局 xray 但 FlowerHUB 用 mihomo），
+	// 只要任一栈用得到该内核就应该标为在用，不能只认全局值。
+	stacks := a.effectiveConnectorStacks()
 	switch spec.Core {
 	case "xray":
-		return current == "xray"
+		return stacks[config.BrowserConnectorXray]
 	case "mihomo":
-		return current == "mihomo" || current == "clash"
+		return stacks[config.BrowserConnectorMihomo]
 	case "sing-box":
-		return current == "sing-box" || current == "singbox"
+		return stacks[config.BrowserConnectorXray]
 	case "mieru":
 		// mieru 是独立的桥接内核，不隶属任何连接栈，按需启用。
 		return true
 	default:
 		return false
 	}
+}
+
+// effectiveConnectorStacks 返回全应用实际用到的连接栈集合（全局默认 ∪ 分组覆盖）。
+func (a *App) effectiveConnectorStacks() map[string]bool {
+	stacks := map[string]bool{config.BrowserConnectorXray: false, config.BrowserConnectorMihomo: false}
+	if a == nil || a.config == nil {
+		stacks[config.BrowserConnectorXray] = true
+		return stacks
+	}
+	stacks[config.NormalizeBrowserConnectorType(a.config.Browser.DefaultConnectorType)] = true
+	for _, value := range a.config.Browser.ProxyGroupConnectors {
+		stacks[config.NormalizeBrowserConnectorType(value)] = true
+	}
+	return stacks
 }
 
 func proxyCoreInstalledMessage(active bool, configured bool) string {

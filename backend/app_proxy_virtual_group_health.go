@@ -327,7 +327,7 @@ func (a *App) buildVirtualGroupHealth(group browser.ProxyVirtualGroup, proxies [
 			state = browser.MemberStateUnknown
 		}
 		// 记录来自其他连接栈时按未观测展示，避免误报为健康。
-		if !a.memberStateMatchesConnector(row) {
+		if !a.memberStateMatchesConnectorFor(row, member) {
 			state = browser.MemberStateUnknown
 		}
 		switch state {
@@ -513,14 +513,14 @@ func (a *App) memberStatesForGroup(groupID string) map[string]browser.ProxyVirtu
 	return a.memberStateRows(groupID)
 }
 
-// memberStateMatchesConnector 状态是否属于当前连接栈。
-// 切换 xray/mihomo 栈后旧结果不可信，按未观测处理；空值视为历史数据，保持兼容。
-func (a *App) memberStateMatchesConnector(row browser.ProxyVirtualGroupMemberState) bool {
+// memberStateMatchesConnectorFor 状态是否属于该节点当前的连接栈。
+// 按节点所属分组解析：分组连接栈切换后旧结果不可信，按未观测处理；空值视为历史数据，保持兼容。
+func (a *App) memberStateMatchesConnectorFor(row browser.ProxyVirtualGroupMemberState, proxy BrowserProxy) bool {
 	recorded := strings.TrimSpace(row.LastConnectorType)
 	if recorded == "" {
 		return true
 	}
-	return strings.EqualFold(recorded, a.defaultProxyConnectorType())
+	return strings.EqualFold(recorded, a.connectorTypeForProxyRecord(proxy))
 }
 
 // applyManualProxyProbe 手动测速是强信号：成功立即恢复健康，失败立即降级，

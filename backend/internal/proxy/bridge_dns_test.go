@@ -49,6 +49,36 @@ func TestBuildMihomoDNSConfigCarriesProxyServerNameserver(t *testing.T) {
 	}
 }
 
+func TestBuildMihomoDNSConfigDisablesGeoipFallbackFilter(t *testing.T) {
+	raw := `dns:
+  enable: true
+  nameserver:
+    - 223.5.5.5
+  fallback:
+    - https://dns.google/dns-query
+  fallback-filter:
+    geoip: true
+    domain:
+      - +.google.com
+`
+	dns := buildMihomoDNSConfig(raw)
+	if dns == nil {
+		t.Fatal("mihomo dns config is nil")
+	}
+	filter, ok := dns["fallback-filter"].(map[string]interface{})
+	if !ok {
+		t.Fatalf("fallback-filter = %#v, want map", dns["fallback-filter"])
+	}
+	// 单节点桥接不带 MMDB，geoip 必须关掉，否则内核会联网下载 GeoIP 数据，
+	// 下载失败会让整份配置校验失败、桥接起不来。
+	if geoip, _ := filter["geoip"].(bool); geoip {
+		t.Fatal("bridge dns must force fallback-filter.geoip to false")
+	}
+	if domain, ok := filter["domain"].([]interface{}); !ok || len(domain) == 0 {
+		t.Fatalf("fallback-filter.domain = %#v, want domain rules preserved", filter["domain"])
+	}
+}
+
 func TestBuildMihomoNodeConfigWritesSubscriptionDNS(t *testing.T) {
 	root := t.TempDir()
 	manager := NewClashManager(&config.Config{}, root)

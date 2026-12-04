@@ -247,7 +247,7 @@ func (a *App) pickVirtualGroupStartProxies(group browser.ProxyVirtualGroup, prox
 	retryable := make([]BrowserProxy, 0, len(candidates))
 	for _, candidate := range candidates {
 		// 降级/恢复观察成员一律不进候选：兜底只能重试“未观测或疑似”的成员。
-		if a.memberStateDegraded(candidate.ProxyId, states) {
+		if a.memberStateDegraded(candidate, states) {
 			continue
 		}
 		if a.virtualGroupMemberUsable(candidate, states) {
@@ -314,7 +314,7 @@ func (a *App) virtualGroupMemberUsable(candidate BrowserProxy, states map[string
 	if states != nil {
 		proxyID := strings.ToLower(strings.TrimSpace(candidate.ProxyId))
 		if row, exists := states[proxyID]; exists && row.State != browser.MemberStateUnknown {
-			if a.memberStateMatchesConnector(row) {
+			if a.memberStateMatchesConnectorFor(row, candidate) {
 				return browser.IsMemberStateUsable(row.State)
 			}
 			// 连接栈已变化：旧状态不可信，按未观测处理。
@@ -323,7 +323,7 @@ func (a *App) virtualGroupMemberUsable(candidate BrowserProxy, states map[string
 	if !candidate.LastTestOk || candidate.LastLatencyMs < 0 {
 		return false
 	}
-	return proxySpeedResultMatchesConnector(candidate, a.defaultProxyConnectorType()) &&
+	return proxySpeedResultMatchesConnector(candidate, a.connectorTypeForProxyRecord(candidate)) &&
 		isDynamicProxyTestFresh(candidate.LastTestedAt, time.Now(), a.dynamicProxyMaxTestAge())
 }
 

@@ -14,7 +14,7 @@ import (
 // BrowserProxyTestSpeed 手动触发单个代理测速并持久化结果
 func (a *App) BrowserProxyTestSpeed(proxyId string) ProxyTestResult {
 	proxies := a.getLatestProxies()
-	connectorType := a.defaultProxyConnectorType()
+	connectorType := a.connectorTypeForSpeedTarget(proxies, proxyId)
 	result := a.testSharedProxySpeedWithOptions(proxyId, true, proxies, connectorType, a.proxySpeedTestConfig())
 	// 手动测速是强信号：失败立刻降级、成功立刻恢复，不等阈值。
 	a.applyManualProxyProbe(result)
@@ -30,7 +30,6 @@ func (a *App) BrowserProxyBatchTestSpeed(proxyIds []string, concurrency int) []P
 	concurrency = a.proxySpeedBatchConcurrency(concurrency, len(proxyIds))
 
 	proxies := a.getLatestProxies()
-	connectorType := a.defaultProxyConnectorType()
 	speedConfig := a.proxySpeedTestConfig()
 	results := make([]ProxyTestResult, len(proxyIds))
 	type speedJob struct {
@@ -45,6 +44,8 @@ func (a *App) BrowserProxyBatchTestSpeed(proxyIds []string, concurrency int) []P
 		go func() {
 			defer wg.Done()
 			for job := range jobs {
+				// 每个节点按自己分组的连接栈测速，不能共用全局默认值。
+				connectorType := a.connectorTypeForSpeedTarget(proxies, job.ProxyId)
 				item := a.testSharedProxySpeedWithOptions(job.ProxyId, true, proxies, connectorType, speedConfig)
 				results[job.Idx] = item
 				a.applyManualProxyProbe(item)
@@ -103,7 +104,7 @@ func (a *App) BrowserProxyCheckIPHealth(proxyId string) ProxyIPHealthResult {
 	if memberID, _, picked := a.resolveVirtualGroupProxyTarget(proxyId, proxies); picked {
 		proxyId = memberID
 	}
-	connectorType := a.defaultProxyConnectorType()
+	connectorType := a.connectorTypeForSpeedTarget(proxies, proxyId)
 	data, err := proxy.FetchIPHealthInfo(proxyId, proxies, a.xrayMgr, a.singboxMgr, a.clashMgr, a.mieruMgr, connectorType, a.proxyIPHealthConfig())
 	result := buildProxyIPHealthResult(proxyId, data, err)
 	a.persistProxyIPHealthResult(result)
@@ -124,7 +125,6 @@ func (a *App) BrowserProxyBatchCheckIPHealth(proxyIds []string, concurrency int)
 	}
 
 	proxies := a.getLatestProxies()
-	connectorType := a.defaultProxyConnectorType()
 	results := make([]ProxyIPHealthResult, len(proxyIds))
 	type healthJob struct {
 		Idx     int
@@ -142,6 +142,7 @@ func (a *App) BrowserProxyBatchCheckIPHealth(proxyIds []string, concurrency int)
 				if memberID, _, picked := a.resolveVirtualGroupProxyTarget(jobProxyId, proxies); picked {
 					jobProxyId = memberID
 				}
+				connectorType := a.connectorTypeForProxy(proxies, jobProxyId)
 				data, err := proxy.FetchIPHealthInfo(jobProxyId, proxies, a.xrayMgr, a.singboxMgr, a.clashMgr, a.mieruMgr, connectorType, a.proxyIPHealthConfig())
 				result := buildProxyIPHealthResult(job.ProxyId, data, err)
 				a.persistProxyIPHealthResult(result)

@@ -166,6 +166,7 @@ func normalizeConfig(config *Config) {
 		config.Browser.ProxyWorkdirRetentionDays = defaultConfig.Browser.ProxyWorkdirRetentionDays
 	}
 	config.Browser.DefaultConnectorType = NormalizeBrowserConnectorType(config.Browser.DefaultConnectorType)
+	config.Browser.ProxyGroupConnectors = NormalizeProxyGroupConnectors(config.Browser.ProxyGroupConnectors)
 	if config.Browser.DefaultBookmarks == nil {
 		config.Browser.DefaultBookmarks = []BrowserBookmark{}
 	}

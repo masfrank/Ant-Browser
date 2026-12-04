@@ -14,7 +14,7 @@ func (a *App) BrowserProxyBuildDiagnostic(proxyId string, proxyConfig string) Pr
 		SingBoxMgr:    a.singboxMgr,
 		ClashMgr:      a.clashMgr,
 		MieruMgr:      a.mieruMgr,
-		ConnectorType: a.defaultProxyConnectorType(),
+		ConnectorType: a.connectorTypeForProxyConfig(proxies, proxyId, proxyConfig),
 		Config:        a.config,
 	})
 }
@@ -24,7 +24,7 @@ func (a *App) BrowserProxyProbeBrowserPage(request ProxyBrowserProbeRequest) Pro
 	request.ProxyId = strings.TrimSpace(request.ProxyId)
 	proxies := a.getLatestProxies()
 	cfg := buildProxyBrowserProbeConfig(request)
-	result := proxy.ProbeBrowserPageConnectivityWithConnector(request.ProxyId, proxies, a.xrayMgr, a.singboxMgr, a.clashMgr, a.mieruMgr, a.defaultProxyConnectorType(), &cfg)
+	result := proxy.ProbeBrowserPageConnectivityWithConnector(request.ProxyId, proxies, a.xrayMgr, a.singboxMgr, a.clashMgr, a.mieruMgr, a.connectorTypeForSpeedTarget(proxies, request.ProxyId), &cfg)
 	return ProxyBrowserProbeResult{
 		ProxyId:     result.ProxyId,
 		Ok:          result.Ok,

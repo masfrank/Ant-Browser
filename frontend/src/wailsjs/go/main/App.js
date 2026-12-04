@@ -570,6 +570,18 @@ export function BrowserProxyList() {
   return window['go']['main']['App']['BrowserProxyList']();
 }
 
+export function BrowserProxyGroupConnectors() {
+  return window['go']['main']['App']['BrowserProxyGroupConnectors']();
+}
+
+export function SaveBrowserProxyGroupConnectors(arg1) {
+  return window['go']['main']['App']['SaveBrowserProxyGroupConnectors'](arg1);
+}
+
+export function VerifyBrowserProxyGroupConnectors(arg1, arg2) {
+  return window['go']['main']['App']['VerifyBrowserProxyGroupConnectors'](arg1, arg2);
+}
+
 export function BrowserProxyListByGroup(arg1) {
   return window['go']['main']['App']['BrowserProxyListByGroup'](arg1);
 }

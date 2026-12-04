@@ -2,7 +2,6 @@ package backend
 
 import (
 	"ant-chrome/backend/internal/browser"
-	"ant-chrome/backend/internal/config"
 	"ant-chrome/backend/internal/proxy"
 	"context"
 	"fmt"
@@ -52,7 +51,7 @@ func (a *App) ValidateProxyConfig(proxyConfig string, proxyId string) ProxyValid
 			proxyConfig = memberConfig
 		}
 	}
-	supported, errorMsg := proxy.ValidateProxyConfigWithConnector(proxyConfig, proxies, proxyId, a.defaultProxyConnectorType())
+	supported, errorMsg := proxy.ValidateProxyConfigWithConnector(proxyConfig, proxies, proxyId, a.connectorTypeForProxyConfig(proxies, proxyId, proxyConfig))
 	return ProxyValidationResult{
 		Supported: supported,
 		ErrorMsg:  errorMsg,
@@ -73,7 +72,7 @@ func (a *App) TestProxyConnectivity(proxyId string, proxyConfig string) ProxyTes
 // 参考 Clash URLTest 策略：多 URL fallback + 复用桥接 + TCP ping 降级
 func (a *App) TestProxyRealConnectivity(proxyId string) ProxyTestResult {
 	proxies := a.getLatestProxies()
-	connectorType := config.NormalizeBrowserConnectorType(a.config.Browser.DefaultConnectorType)
+	connectorType := a.connectorTypeForSpeedTarget(proxies, proxyId)
 	result := proxy.TestRealConnectivityWithRuntimeConfig(proxyId, proxies, a.xrayMgr, a.singboxMgr, a.clashMgr, a.mieruMgr, connectorType, a.proxySpeedTestConfig())
 	return buildProxyTestResult(result)
 }
@@ -145,7 +144,7 @@ func (a *App) warmupProxyBridge(proxyId string, proxyConfig string, proxies []Br
 		return result
 	}
 
-	resolution, err := proxy.ResolveProxyKernelForConnector(src, proxies, proxyId, a.defaultProxyConnectorType())
+	resolution, err := proxy.ResolveProxyKernelForConnector(src, proxies, proxyId, a.connectorTypeForProxyConfig(proxies, proxyId, proxyConfig))
 	result.Engine = resolution.Kernel
 	if err != nil {
 		result.Error = err.Error()

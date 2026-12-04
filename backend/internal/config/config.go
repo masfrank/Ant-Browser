@@ -310,6 +310,65 @@ type BrowserConfig struct {
 	// ProxySourceIgnoredNames 按 sourceId 记录订阅刷新时要跳过的节点名（导入预览里被用户取消勾选的节点）。
 	// 之前只存在前端 localStorage，后端定时刷新无法感知，导致被忽略节点反复“复活”。
 	ProxySourceIgnoredNames map[string][]string `yaml:"proxy_source_ignored_names,omitempty" json:"proxySourceIgnoredNames,omitempty"`
+	// ProxyGroupConnectors 按代理分组指定连接栈（xray/mihomo），优先于 default_connector_type。
+	// 未列出的分组跟随全局设置；键为分组名，值为 xray 或 mihomo。
+	ProxyGroupConnectors map[string]string `yaml:"proxy_group_connectors,omitempty" json:"proxyGroupConnectors,omitempty"`
+}
+
+// NormalizeProxyGroupConnectors 规范化分组连接栈映射：丢弃空分组与无效值，避免脏配置静默失效。
+func NormalizeProxyGroupConnectors(overrides map[string]string) map[string]string {
+	if len(overrides) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(overrides))
+	for key, value := range overrides {
+		group := strings.TrimSpace(key)
+		normalized := strings.ToLower(strings.TrimSpace(value))
+		if group == "" {
+			continue
+		}
+		switch normalized {
+		case "", "auto", "default", "follow":
+			// 空值 / 跟随全局 等同于没有覆盖，不写入
+			continue
+		case BrowserConnectorXray:
+			out[group] = BrowserConnectorXray
+		case BrowserConnectorMihomo, "clash", "clash-meta":
+			out[group] = BrowserConnectorMihomo
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// BrowserConnectorForGroup 返回分组的连接栈：分组覆盖优先，否则回落全局默认。
+func BrowserConnectorForGroup(cfg *Config, group string) string {
+	if cfg == nil {
+		return BrowserConnectorXray
+	}
+	if override, ok := LookupProxyGroupConnector(cfg.Browser.ProxyGroupConnectors, group); ok {
+		return override
+	}
+	return NormalizeBrowserConnectorType(cfg.Browser.DefaultConnectorType)
+}
+
+// LookupProxyGroupConnector 查找分组的连接栈覆盖值，先精确匹配再忽略大小写。
+func LookupProxyGroupConnector(overrides map[string]string, group string) (string, bool) {
+	group = strings.TrimSpace(group)
+	if group == "" || len(overrides) == 0 {
+		return "", false
+	}
+	if value, ok := overrides[group]; ok {
+		return NormalizeBrowserConnectorType(value), true
+	}
+	for key, value := range overrides {
+		if strings.EqualFold(strings.TrimSpace(key), group) {
+			return NormalizeBrowserConnectorType(value), true
+		}
+	}
+	return "", false
 }
 
 // BridgeCustomDNSValue 返回全局自定义桥接 DNS；未配置时返回空串（回退节点/订阅 DNS）。

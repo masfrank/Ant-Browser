@@ -306,6 +306,18 @@ func (d *SQLiteProxyDAO) UpdateIPHealthResult(proxyId string, healthJSON string)
 	return nil
 }
 
+// UpdatePreferredKernel 更新单个代理的内核指定。
+// 分组连接栈切换后，与目标栈不兼容的节点级指定必须清空，否则该节点永远无法被解析。
+func (d *SQLiteProxyDAO) UpdatePreferredKernel(proxyId string, kernel string) error {
+	_, err := d.db.Exec(`
+		UPDATE browser_proxies SET preferred_kernel=?
+		WHERE proxy_id=?`, kernel, proxyId)
+	if err != nil {
+		return fmt.Errorf("更新代理内核设置失败: %w", err)
+	}
+	return nil
+}
+
 func scanProxies(rows *sql.Rows) ([]Proxy, error) {
 	var list []Proxy
 	for rows.Next() {

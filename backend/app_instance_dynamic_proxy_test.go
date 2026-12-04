@@ -20,7 +20,7 @@ func TestSelectDynamicBrowserProxyCandidatesFiltersAndSorts(t *testing.T) {
 	for index := range proxies {
 		proxies[index].LastTestConnectorType = config.BrowserConnectorXray
 	}
-	candidates := selectDynamicBrowserProxyCandidates(proxies, " MOBILE ", defaultDynamicProxyMaxTestAge, config.BrowserConnectorXray)
+	candidates := selectDynamicBrowserProxyCandidates(proxies, " MOBILE ", defaultDynamicProxyMaxTestAge, func(BrowserProxy) string { return config.BrowserConnectorXray })
 	if len(candidates) != 2 || candidates[0].ProxyId != "fast" || candidates[1].ProxyId != "slow" {
 		t.Fatalf("dynamic candidates = %#v, want [fast slow]", candidates)
 	}
@@ -39,12 +39,12 @@ func TestDynamicProxyCandidatesUseConfiguredSpeedInterval(t *testing.T) {
 		LastTestConnectorType: config.BrowserConnectorXray,
 	}}
 
-	if got := selectDynamicBrowserProxyCandidates(proxies, "", app.dynamicProxyMaxTestAge(), app.defaultProxyConnectorType()); len(got) != 1 {
+	if got := selectDynamicBrowserProxyCandidates(proxies, "", app.dynamicProxyMaxTestAge(), app.connectorTypeForProxyRecord); len(got) != 1 {
 		t.Fatalf("configured 120-minute interval rejected a 45-minute result: %#v", got)
 	}
 
 	app.config.ProxyCheck.SpeedIntervalMinutes = 30
-	if got := selectDynamicBrowserProxyCandidates(proxies, "", app.dynamicProxyMaxTestAge(), app.defaultProxyConnectorType()); len(got) != 0 {
+	if got := selectDynamicBrowserProxyCandidates(proxies, "", app.dynamicProxyMaxTestAge(), app.connectorTypeForProxyRecord); len(got) != 0 {
 		t.Fatalf("configured 30-minute interval accepted a 45-minute result: %#v", got)
 	}
 }
@@ -59,7 +59,7 @@ func TestSelectDynamicBrowserProxyCandidatesRejectsOtherConnector(t *testing.T) 
 		LastTestConnectorType: config.BrowserConnectorMihomo,
 	}}
 
-	if candidates := selectDynamicBrowserProxyCandidates(proxies, "", defaultDynamicProxyMaxTestAge, config.BrowserConnectorXray); len(candidates) != 0 {
+	if candidates := selectDynamicBrowserProxyCandidates(proxies, "", defaultDynamicProxyMaxTestAge, func(BrowserProxy) string { return config.BrowserConnectorXray }); len(candidates) != 0 {
 		t.Fatalf("other connector result was selected: %#v", candidates)
 	}
 }

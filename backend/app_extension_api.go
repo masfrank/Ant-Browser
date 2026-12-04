@@ -2,7 +2,6 @@ package backend
 
 import (
 	"ant-chrome/backend/internal/browser"
-	"ant-chrome/backend/internal/config"
 	"ant-chrome/backend/internal/logger"
 	"ant-chrome/backend/internal/proxy"
 	"database/sql"
@@ -236,10 +235,8 @@ func (a *App) extensionDownloadHTTPClient(useProxy bool, proxyConfig string) (*h
 		return client, err
 	}
 	proxies := a.getLatestProxies()
-	connectorType := config.BrowserConnectorXray
-	if a != nil && a.config != nil {
-		connectorType = a.config.Browser.DefaultConnectorType
-	}
+	// 扩展下载只带代理配置没有 proxyId，按配置反查节点所属分组的连接栈。
+	connectorType := a.connectorTypeForProxyConfig(proxies, "", proxyConfig)
 	log.Info("Chrome 插件下载使用代理", logger.F("connector", connectorType), logger.F("proxy_prefix", proxyConfigLogPrefix(proxyConfig)))
 	return proxy.BuildProxyHTTPClient(proxyConfig, "", proxies, a.xrayMgr, a.singboxMgr, a.clashMgr, a.mieruMgr, connectorType, browser.ExtensionDownloadTimeout())
 }

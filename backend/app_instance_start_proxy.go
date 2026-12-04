@@ -15,10 +15,6 @@ func (a *App) resolveBrowserStartProxy(input browserStartInput, profile *Browser
 	log := logger.New("Browser")
 	proxies := a.getLatestProxies()
 	profileID := input.ProfileID
-	connectorType := config.BrowserConnectorXray
-	if a.config != nil {
-		connectorType = config.NormalizeBrowserConnectorType(a.config.Browser.DefaultConnectorType)
-	}
 
 	if input.ForceDirectProxy {
 		log.Warn("按请求直连启动实例",
@@ -68,7 +64,7 @@ func (a *App) resolveBrowserStartProxy(input browserStartInput, profile *Browser
 			// 固定绑定虚拟分组：按顺序尝试成员，任一桥接成功即启动。
 			// 这样首选成员失效时不会导致整个实例启动失败。
 			if group, ok := a.findProxyVirtualGroupByID(resolvedProxyID); ok {
-				return a.startWithVirtualGroupMembers(group, profile, proxies, connectorType)
+				return a.startWithVirtualGroupMembers(group, profile, proxies)
 			}
 		}
 	}
@@ -96,7 +92,7 @@ func (a *App) resolveBrowserStartProxy(input browserStartInput, profile *Browser
 		logger.F("temporary_proxy_config", input.TemporaryProxyConfig),
 		logger.F("resolved_proxy_config", resolvedProxyConfig),
 	)
-	proxyURL, bridgeRef, releaseBridge, err := a.acquireBrowserProxyBridge(profileID, profile.ProfileName, resolvedProxyID, resolvedProxyConfig, proxies, connectorType)
+	proxyURL, bridgeRef, releaseBridge, err := a.acquireBrowserProxyBridge(profileID, profile.ProfileName, resolvedProxyID, resolvedProxyConfig, proxies, a.connectorTypeForProxyConfig(proxies, resolvedProxyID, resolvedProxyConfig))
 	if err != nil {
 		profile.LastError = err.Error()
 	}
@@ -105,7 +101,7 @@ func (a *App) resolveBrowserStartProxy(input browserStartInput, profile *Browser
 
 // startWithVirtualGroupMembers 按候选顺序逐个尝试虚拟分组成员，任一桥接成功即启动。
 // 全组失败时才返回错误，并在错误里逐条列出成员失败原因。
-func (a *App) startWithVirtualGroupMembers(group browser.ProxyVirtualGroup, profile *BrowserProfile, proxies []BrowserProxy, connectorType string) (string, profileProxyBridgeRef, bool, error) {
+func (a *App) startWithVirtualGroupMembers(group browser.ProxyVirtualGroup, profile *BrowserProfile, proxies []BrowserProxy) (string, profileProxyBridgeRef, bool, error) {
 	log := logger.New("Browser")
 	profileID := strings.TrimSpace(profile.ProfileId)
 	candidates := a.pickVirtualGroupStartProxies(group, proxies, profileID)
@@ -128,7 +124,9 @@ func (a *App) startWithVirtualGroupMembers(group browser.ProxyVirtualGroup, prof
 
 	failures := make([]string, 0, len(candidates.ordered))
 	for _, member := range candidates.ordered {
-		proxyURL, bridgeRef, releaseBridge, err := a.acquireBrowserProxyBridge(profileID, profile.ProfileName, member.ProxyId, member.ProxyConfig, proxies, connectorType)
+		// 成员分属不同分组时各自用各自的连接栈，不能套用组级或全局值。
+		memberConnector := a.connectorTypeForProxy(proxies, member.ProxyId)
+		proxyURL, bridgeRef, releaseBridge, err := a.acquireBrowserProxyBridge(profileID, profile.ProfileName, member.ProxyId, member.ProxyConfig, proxies, memberConnector)
 		if err == nil {
 			a.commitVirtualGroupStartSelection(candidates, member.ProxyId)
 			log.Info("虚拟分组代理已选择成员",

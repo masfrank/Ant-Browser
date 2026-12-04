@@ -1211,6 +1211,104 @@ export namespace backend {
 	        this.message = source["message"];
 	    }
 	}
+	export class ProxyGroupConnectorGroupResult {
+	    groupName: string;
+	    connector: string;
+	    proxyCount: number;
+	    compatibleCount: number;
+	    incompatibleCount: number;
+	    engineCounts: Record<string, number>;
+	    failures: string[];
+	    deepChecked: number;
+	    deepFailures: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new ProxyGroupConnectorGroupResult(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.groupName = source["groupName"];
+	        this.connector = source["connector"];
+	        this.proxyCount = source["proxyCount"];
+	        this.compatibleCount = source["compatibleCount"];
+	        this.incompatibleCount = source["incompatibleCount"];
+	        this.engineCounts = source["engineCounts"];
+	        this.failures = source["failures"];
+	        this.deepChecked = source["deepChecked"];
+	        this.deepFailures = source["deepFailures"];
+	    }
+	}
+
+	export class ProxyGroupConnectorState {
+	    groupName: string;
+	    overrideConnector: string;
+	    effectiveConnector: string;
+	    inherited: boolean;
+	    proxyCount: number;
+	    compatibleCount: number;
+	    incompatibleCount: number;
+
+	    static createFrom(source: any = {}) {
+	        return new ProxyGroupConnectorState(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.groupName = source["groupName"];
+	        this.overrideConnector = source["overrideConnector"];
+	        this.effectiveConnector = source["effectiveConnector"];
+	        this.inherited = source["inherited"];
+	        this.proxyCount = source["proxyCount"];
+	        this.compatibleCount = source["compatibleCount"];
+	        this.incompatibleCount = source["incompatibleCount"];
+	    }
+	}
+
+	export class ProxyGroupConnectorApplyResult {
+	    saved: Record<string, string>;
+	    persisted: boolean;
+	    persistVerified: boolean;
+	    clearedKernels: number;
+	    clearedProxyIds: string[];
+	    groups: ProxyGroupConnectorGroupResult[];
+	    warnings: string[];
+	    verifiedAt: string;
+	    deepVerified: boolean;
+	    allGroupsApplied: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new ProxyGroupConnectorApplyResult(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.saved = source["saved"];
+	        this.persisted = source["persisted"];
+	        this.persistVerified = source["persistVerified"];
+	        this.clearedKernels = source["clearedKernels"];
+	        this.clearedProxyIds = source["clearedProxyIds"];
+	        this.groups = this.convertValues(source["groups"], ProxyGroupConnectorGroupResult);
+	        this.warnings = source["warnings"];
+	        this.verifiedAt = source["verifiedAt"];
+	        this.deepVerified = source["deepVerified"];
+	        this.allGroupsApplied = source["allGroupsApplied"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (asMap) {
+		        for (const key of Object.keys(a)) {
+		            a[key] = new classs(a[key]);
+		        }
+		        return a;
+		    }
+		    return (a as any[]).map(elem => this.convertValues(elem, classs));
+		}
+	}
+
 	export class ProxyBridgeWarmupResult {
 	    proxyId: string;
 	    ok: boolean;

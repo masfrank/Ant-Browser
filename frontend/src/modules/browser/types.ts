@@ -324,6 +324,42 @@ export interface ProxyCheckSettings {
   targets: ProxyCheckTarget[]
 }
 
+export interface ProxyGroupConnectorState {
+  groupName: string
+  /** 空表示跟随全局连接栈 */
+  overrideConnector: string
+  effectiveConnector: string
+  inherited: boolean
+  proxyCount: number
+  compatibleCount: number
+  incompatibleCount: number
+}
+
+export interface ProxyGroupConnectorGroupResult {
+  groupName: string
+  connector: string
+  proxyCount: number
+  compatibleCount: number
+  incompatibleCount: number
+  engineCounts: Record<string, number>
+  failures: string[]
+  deepChecked: number
+  deepFailures: string[]
+}
+
+export interface ProxyGroupConnectorApplyResult {
+  saved: Record<string, string>
+  persisted: boolean
+  persistVerified: boolean
+  clearedKernels: number
+  clearedProxyIds: string[]
+  groups: ProxyGroupConnectorGroupResult[]
+  warnings: string[]
+  verifiedAt: string
+  deepVerified: boolean
+  allGroupsApplied: boolean
+}
+
 export interface BrowserCore {
   coreId: string
   coreName: string

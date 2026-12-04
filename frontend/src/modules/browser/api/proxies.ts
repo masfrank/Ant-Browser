@@ -1,4 +1,4 @@
-﻿import type { BrowserProxy, ProxyBridgeWarmupResult, ProxyCoreDownloadInfoResult, ProxyCoreStatusResult, ProxyIPHealthResult, ProxyLocationResolveResult, ProxyMissingCleanupResult, ProxySourceRefreshResult, ProxySpeedTestResult, ProxyVirtualGroupHealth, ProxyVirtualGroupProbeResult, SourceAlignRecord } from '../types'
+﻿import type { BrowserProxy, ProxyBridgeWarmupResult, ProxyCoreDownloadInfoResult, ProxyCoreStatusResult, ProxyGroupConnectorApplyResult, ProxyGroupConnectorState, ProxyIPHealthResult, ProxyLocationResolveResult, ProxyMissingCleanupResult, ProxySourceRefreshResult, ProxySpeedTestResult, ProxyVirtualGroupHealth, ProxyVirtualGroupProbeResult, SourceAlignRecord } from '../types'
 import { getBindings, getGoApp, getMockProxies, nowISOString, setMockProxies } from './runtime'
 
 import type { BrowserProxyVirtualGroup } from '../types'
@@ -107,6 +107,37 @@ export async function fetchBrowserProxyGroups(): Promise<string[]> {
     return (await withBackendStartupRetry(() => bindings.BrowserProxyListGroups())) || []
   }
   return []
+}
+
+/** 读取每个分组的连接栈覆盖与实际生效值。 */
+export async function fetchProxyGroupConnectors(): Promise<ProxyGroupConnectorState[]> {
+  const bindings: any = await getBindings()
+  if (!bindings?.BrowserProxyGroupConnectors) return []
+  const list = await withBackendStartupRetry(() => bindings.BrowserProxyGroupConnectors())
+  return Array.isArray(list) ? (list as ProxyGroupConnectorState[]) : []
+}
+
+/** 保存分组连接栈；后端会落盘并回读校验，返回逐组生效结果。 */
+export async function saveProxyGroupConnectors(
+  overrides: Record<string, string>,
+): Promise<ProxyGroupConnectorApplyResult> {
+  const bindings: any = await getBindings()
+  if (!bindings?.SaveBrowserProxyGroupConnectors) {
+    throw new Error('当前版本不支持分组连接栈设置')
+  }
+  return await withBackendStartupRetry(() => bindings.SaveBrowserProxyGroupConnectors(overrides))
+}
+
+/** 重新校验分组连接栈；deep=true 会真实拉起内核进程。 */
+export async function verifyProxyGroupConnectors(
+  groups: string[],
+  deep: boolean,
+): Promise<ProxyGroupConnectorApplyResult> {
+  const bindings: any = await getBindings()
+  if (!bindings?.VerifyBrowserProxyGroupConnectors) {
+    throw new Error('当前版本不支持分组连接栈验证')
+  }
+  return await withBackendStartupRetry(() => bindings.VerifyBrowserProxyGroupConnectors(groups, deep))
 }
 
 export async function fetchBrowserProxyVirtualGroups(): Promise<BrowserProxyVirtualGroup[]> {

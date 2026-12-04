@@ -17,7 +17,7 @@ func (a *App) testSharedProxySpeed(proxyID string, forceRefresh bool) ProxyTestR
 	if resolvedID, ok := a.resolveVirtualGroupSpeedTestTarget(strings.TrimSpace(proxyID), proxies); ok {
 		proxyID = resolvedID
 	}
-	return a.testSharedProxySpeedWithOptions(proxyID, forceRefresh, proxies, a.defaultProxyConnectorType(), a.proxySpeedTestConfig())
+	return a.testSharedProxySpeedWithOptions(proxyID, forceRefresh, proxies, a.connectorTypeForSpeedTarget(proxies, proxyID), a.proxySpeedTestConfig())
 }
 
 // resolveVirtualGroupProxyTarget 当 proxyID 是虚拟分组时，挑选一个成员代理（ID 与配置）。
@@ -165,8 +165,7 @@ func (a *App) persistProxySpeedResult(result ProxyTestResult) error {
 }
 
 func (a *App) proxySpeedResultIsCurrent(item BrowserProxy, proxies []BrowserProxy) bool {
-	_ = proxies
-	return proxySpeedResultMatchesConnector(item, a.defaultProxyConnectorType()) &&
+	return proxySpeedResultMatchesConnector(item, a.connectorTypeForProxy(proxies, item.ProxyId)) &&
 		isProxySpeedResultFresh(item.LastTestedAt, time.Now(), a.proxySpeedResultMaxAge())
 }
 

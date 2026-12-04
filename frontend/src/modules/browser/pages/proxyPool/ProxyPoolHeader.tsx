@@ -10,6 +10,7 @@ interface ProxyPoolHeaderProps {
   onOpenImport: () => void
   onOpenVirtualGroups: () => void
   onOpenCoreDownload: () => void
+  onOpenGroupKernel: () => void
   onOpenSettings: () => void
   onOpenSourceManager: () => void
   onOpenUsageGuide: () => void
@@ -30,6 +31,7 @@ export function ProxyPoolHeader({
   onOpenImport,
   onOpenVirtualGroups,
   onOpenCoreDownload,
+  onOpenGroupKernel,
   onOpenSettings,
   onOpenSourceManager,
   onOpenUsageGuide,
@@ -48,6 +50,7 @@ export function ProxyPoolHeader({
             内核状态：{currentConnectorStatus || '未知'}
           </span>
           <Button size="sm" variant="secondary" onClick={onOpenCoreDownload}>下载内核</Button>
+          <Button size="sm" variant="secondary" onClick={onOpenGroupKernel}>分组内核</Button>
         </div>
         <div className="flex-1" />
         <div className="flex flex-wrap items-center gap-2">
