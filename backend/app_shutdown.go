@@ -6,8 +6,12 @@ import (
 	"os/exec"
 	goruntime "runtime"
 	"strings"
+	"sync"
 	"time"
 )
+
+// shutdownCDPCloseBudget 是所有实例优雅关闭共用的总等待上限。
+const shutdownCDPCloseBudget = 6 * time.Second
 
 func (a *App) shutdown(ctx context.Context) {
 	log := logger.New("App")
@@ -160,8 +164,29 @@ func (a *App) stopTrackedBrowserProcesses() {
 	}
 	a.browserMgr.Mutex.Unlock()
 
-	for _, target := range targets {
-		if target.debugPort > 0 && tryCloseBrowserViaCDP(target.debugPort, 5*time.Second) {
+	// 并发关闭并共享一个总预算：串行等待会把退出时间乘以实例数，
+	// 20 个实例各卡 5 秒就是 100 秒。超预算的直接回退到强杀。
+	closed := make([]bool, len(targets))
+	deadline := time.Now().Add(shutdownCDPCloseBudget)
+	var wg sync.WaitGroup
+	for index, target := range targets {
+		if target.debugPort <= 0 {
+			continue
+		}
+		wg.Add(1)
+		go func(index int, port int) {
+			defer wg.Done()
+			remaining := time.Until(deadline)
+			if remaining <= 0 {
+				return
+			}
+			closed[index] = tryCloseBrowserViaCDP(port, remaining)
+		}(index, target.debugPort)
+	}
+	wg.Wait()
+
+	for index, target := range targets {
+		if closed[index] {
 			continue
 		}
 		if target.cmd != nil {
