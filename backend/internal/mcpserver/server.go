@@ -26,23 +26,26 @@ const (
 	// 这里主动设上限，避免残留会话拖住关闭流程。
 	sessionTimeout = 30 * time.Minute
 
-	// toolCount 是当前注册的工具总数，新增或删除工具时必须同步更新。
-	// SDK 没有枚举已注册工具的公开 API，用它 + 测试断言防止漏改。
-	toolCount = 10
+	// toolCountBase 是只启用实例工具时的数量。
+	// SDK 没有枚举已注册工具的公开 API，用计数 + 测试断言防止漏改。
+	toolCountBase = 10
 )
 
 // Server 持有 MCP 协议层与能力提供方。
 type Server struct {
 	provider Provider
-	version  string
+	// pages 为空表示宿主未提供页面驱动能力，此时页面工具不注册。
+	pages   PageProvider
+	version string
 }
 
 // New 创建 MCP 服务。version 会在 initialize 握手里上报给客户端。
-func New(provider Provider, version string) *Server {
+// pages 可以为 nil。
+func New(provider Provider, pages PageProvider, version string) *Server {
 	if version == "" {
 		version = "unknown"
 	}
-	return &Server{provider: provider, version: version}
+	return &Server{provider: provider, pages: pages, version: version}
 }
 
 // buildMCPServer 构造一个注册好全部工具的 *mcp.Server。
@@ -57,6 +60,9 @@ func (s *Server) buildMCPServer() *mcp.Server {
 
 	registerInstanceTools(srv, s)
 	registerWriteTools(srv, s)
+	if s.pages != nil {
+		registerPageTools(srv, s)
+	}
 
 	return srv
 }
@@ -84,6 +90,10 @@ func (s *Server) MCPServer() *mcp.Server {
 }
 
 // ToolCount 返回对外暴露的工具数量。
-func ToolCount() int {
-	return toolCount
+func (s *Server) ToolCount() int {
+	count := toolCountBase
+	if s.pages != nil {
+		count += pageToolCount
+	}
+	return count
 }

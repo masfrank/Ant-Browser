@@ -28,10 +28,38 @@ type InstanceProvider interface {
 	ProfileCDPURL(profileID string) string
 }
 
-// Provider 是 MCP 工具依赖的全部能力。
+// TabView 是一个标签页的精简描述。
+type TabView struct {
+	TabID string `json:"tabId"`
+	URL   string `json:"url,omitempty"`
+	Title string `json:"title,omitempty"`
+}
+
+// PageSnapshot 是页面内容摘要。
+type PageSnapshot struct {
+	URL       string `json:"url"`
+	Title     string `json:"title"`
+	Text      string `json:"text"`
+	Truncated bool   `json:"truncated,omitempty"`
+}
+
+// PageProvider 提供在指定实例窗口内驱页面的能力。
+//
+// 每个方法都按 profileID 隔离：实现方必须操作该实例自己的调试端口，
+// 不能回落到「当前活动实例」，否则多客户端会互相抢窗口。
+type PageProvider interface {
+	PageTabs(profileID string) ([]TabView, error)
+	PageOpen(profileID string, url string) (TabView, error)
+	PageSnapshot(profileID string, tabID string) (PageSnapshot, error)
+	PageEval(profileID string, tabID string, expression string) (any, error)
+	PageClick(profileID string, tabID string, selector string) (bool, error)
+	PageType(profileID string, tabID string, selector string, text string) (bool, error)
+}
+
+// Provider 是 MCP 工具依赖的实例能力。
 type Provider interface {
 	InstanceProvider
 }
 
-// 编译期确认 LaunchServer 满足能力接口，避免签名漂移后才发现。
+// 编译期确认 LaunchServer 满足实例能力接口，避免签名漂移后才发现。
 var _ Provider = (*launchcode.LaunchServer)(nil)

@@ -71,6 +71,7 @@ func (a *App) mountMCPServer() {
 		return
 	}
 
-	server := mcpserver.New(a.launchServer, a.appVersion())
+	// 页面驱动能力由 App 提供：它掌握实例与管理器，能按 profileID 定位到具体窗口。
+	server := mcpserver.New(a.launchServer, a, a.appVersion())
 	a.launchServer.SetMCPHandler(config.NormalizeMCPPath(a.config.MCP.Path), server.Handler(mcpserver.Options{}))
 }

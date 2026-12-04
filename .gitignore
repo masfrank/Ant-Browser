@@ -60,6 +60,10 @@ publish/output/
 # Internal docs / scratch files
 docs/*
 !docs/feature-difference-approval.md
+# 对外使用的接入文档与规划文档要跟着代码走
+!docs/mcp-server.md
+!docs/plan/
+!docs/plan/*.md
 # Release notes: one file per version, used by publish-all workflow
 !docs/changelogs/
 !docs/changelogs/*.md

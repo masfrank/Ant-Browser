@@ -136,9 +136,15 @@ func (f *fakeProvider) ProfileCDPURL(profileID string) string {
 }
 
 func TestToolCountMatchesRegistry(t *testing.T) {
-	// 防漏改：新增工具时必须同步 toolCount，否则设置页展示的数量会失真。
-	if got := ToolCount(); got != 10 {
-		t.Fatalf("ToolCount() = %d, want 10", got)
+	// 防漏改：新增工具时必须同步计数，否则对外宣称的能力数量会失真。
+	instanceOnly := New(&fakeProvider{}, nil, "test")
+	if got := instanceOnly.ToolCount(); got != 10 {
+		t.Fatalf("ToolCount() = %d, want 10 without page provider", got)
+	}
+
+	withPages := New(&fakeProvider{}, &fakePages{}, "test")
+	if got := withPages.ToolCount(); got != 16 {
+		t.Fatalf("ToolCount() = %d, want 16 with page provider", got)
 	}
 }
 
@@ -148,7 +154,7 @@ func TestListInstancesOnlyExposesCDPURLWhenRunning(t *testing.T) {
 		{ProfileId: "p-run", ProfileName: "run", Running: true, DebugPort: 19001},
 		{ProfileId: "p-idle", ProfileName: "idle", Running: false, DebugPort: 19002},
 	}}
-	server := New(provider, "test")
+	server := New(provider, nil, "test")
 
 	out, err := server.listInstances()
 	if err != nil {
@@ -167,7 +173,7 @@ func TestListInstancesOnlyExposesCDPURLWhenRunning(t *testing.T) {
 
 func TestFindInstancesForcesMatchAll(t *testing.T) {
 	provider := &fakeProvider{profiles: []browser.Profile{{ProfileId: "p1"}}}
-	server := New(provider, "test")
+	server := New(provider, nil, "test")
 
 	if _, err := server.findInstances(Selector{Keywords: []string{"k"}}, true); err != nil {
 		t.Fatalf("findInstances returned error: %v", err)
@@ -179,7 +185,7 @@ func TestFindInstancesForcesMatchAll(t *testing.T) {
 
 func TestSelectorTrimsWhitespace(t *testing.T) {
 	provider := &fakeProvider{profiles: []browser.Profile{{ProfileId: "p1"}}}
-	server := New(provider, "test")
+	server := New(provider, nil, "test")
 
 	if _, err := server.getInstance(Selector{ProfileID: "  p1  ", ProfileName: " name "}); err != nil {
 		t.Fatalf("getInstance returned error: %v", err)
@@ -199,7 +205,7 @@ func TestCreateInstanceRequiresName(t *testing.T) {
 
 func TestCreateInstancePassesLaunchCode(t *testing.T) {
 	provider := &fakeProvider{}
-	server := New(provider, "test")
+	server := New(provider, nil, "test")
 
 	out, err := server.createInstance(createInstanceInput{
 		LaunchCode:       "CUSTOM",
@@ -249,7 +255,7 @@ func TestProfileInputKeepsExistingFieldsOnUpdate(t *testing.T) {
 
 func TestStopAndDeleteForwardProfileID(t *testing.T) {
 	provider := &fakeProvider{}
-	server := New(provider, "test")
+	server := New(provider, nil, "test")
 
 	if _, err := server.stopInstance("p-stop"); err != nil {
 		t.Fatalf("stopInstance returned error: %v", err)
