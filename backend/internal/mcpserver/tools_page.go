@@ -95,7 +95,7 @@ func (s *Server) pageSnapshot(input profilePageInput) (PageSnapshot, error) {
 	return s.pages.PageSnapshot(strings.TrimSpace(input.ProfileID), strings.TrimSpace(input.TabID))
 }
 
-func (s *Server) pageEval(input pageEvalInput) (any, error) {
+func (s *Server) pageEval(input pageEvalInput) (map[string]any, error) {
 	if err := s.requirePages(); err != nil {
 		return nil, err
 	}
@@ -105,7 +105,12 @@ func (s *Server) pageEval(input pageEvalInput) (any, error) {
 	if strings.TrimSpace(input.Expression) == "" {
 		return nil, newInputError("expression 不能为空")
 	}
-	return s.pages.PageEval(strings.TrimSpace(input.ProfileID), strings.TrimSpace(input.TabID), input.Expression)
+	value, err := s.pages.PageEval(strings.TrimSpace(input.ProfileID), strings.TrimSpace(input.TabID), input.Expression)
+	if err != nil {
+		return nil, err
+	}
+	// 包一层对象：求值结果可能是个裸标量，包成对象才能给出稳定 schema。
+	return map[string]any{"value": value}, nil
 }
 
 func (s *Server) pageClick(input pageClickInput) (map[string]any, error) {
@@ -179,7 +184,7 @@ func registerPageTools(srv *mcp.Server, s *Server) {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "ant_page_eval",
 		Description: "在页面里执行 JavaScript 表达式并返回结果。支持 Promise，返回值需可 JSON 序列化。",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, input pageEvalInput) (*mcp.CallToolResult, any, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, input pageEvalInput) (*mcp.CallToolResult, map[string]any, error) {
 		value, err := s.pageEval(input)
 		if err != nil {
 			return toolError(err), nil, nil
