@@ -68,6 +68,10 @@ func (a *App) restartLaunchServer(port int) error {
 		APIKey:  a.config.LaunchServer.Auth.APIKey,
 		Header:  a.config.LaunchServer.Auth.Header,
 	})
+	// 新服务器是全新实例，必须重新挂载 MCP，否则改端口后 MCP 端点会静默消失。
+	// mountMCPServer 读的是 a.launchServer，所以先换指针再挂载。
+	a.launchServer = server
+	a.mountMCPServer()
 	if err := server.Start(); err != nil {
 		if previousServer != nil {
 			if restoreErr := previousServer.Start(); restoreErr != nil {
