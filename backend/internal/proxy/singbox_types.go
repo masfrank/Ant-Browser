@@ -26,6 +26,13 @@ type SingBoxBridge struct {
 	RouteOutbound string                 // socks-in 默认路由目标
 	DNSServers    string
 	RefCount      int
+	LastUsedAt    time.Time
+	Restarting    bool
+	RestartCount  int
+	ExitDone      chan struct{}
+	ExitErr       error
+	exitMu        sync.Mutex
+	waitOnce      sync.Once
 }
 
 // SingBoxManager sing-box 桥接管理器
