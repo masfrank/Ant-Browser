@@ -115,12 +115,28 @@ func TestResolveProxyKernelForConnectorRejectsCrossStackPreference(t *testing.T)
 	}
 }
 
-func TestResolveProxyKernelForConnectorSelectsChainProxyInMihomoStack(t *testing.T) {
-	resolution, err := ResolveProxyKernelForConnector("chain+socks5://127.0.0.1:10001|127.0.0.1:10002", nil, "", config.BrowserConnectorMihomo)
-	if err != nil {
-		t.Fatalf("chain proxy rejected by the mihomo stack: %v", err)
+// mihomo 桥接只接受单个节点配置，没有链式代理（多跳）的构造路径，
+// 把链式代理选到 mihomo 会在桥接启动时才报解析失败。这里断言在栈层就被拒绝，
+// 让用户看到明确的“切换连接栈”提示。
+func TestResolveProxyKernelForConnectorRejectsChainProxyInMihomoStack(t *testing.T) {
+	chainConfig := buildTestChainSocks5Config(t, 19090)
+	_, err := ResolveProxyKernelForConnector(chainConfig, nil, "", config.BrowserConnectorMihomo)
+	if err == nil {
+		t.Fatal("expected chain proxy to be rejected by the mihomo stack")
 	}
-	if resolution.Kernel != ProxyKernelMihomo {
-		t.Fatalf("kernel = %q, want mihomo", resolution.Kernel)
+	if !strings.Contains(err.Error(), "当前 mihomo 连接栈") {
+		t.Fatalf("error = %q, want current-stack guidance", err.Error())
+	}
+}
+
+// xray 栈必须能选中链式代理，否则 vless/vmess 首跳的两跳链路直接被堵死。
+func TestResolveProxyKernelForConnectorSelectsChainProxyInXrayStack(t *testing.T) {
+	chainConfig := buildTestChainSocks5Config(t, 19090)
+	resolution, err := ResolveProxyKernelForConnector(chainConfig, nil, "", config.BrowserConnectorXray)
+	if err != nil {
+		t.Fatalf("chain proxy rejected by the xray stack: %v", err)
+	}
+	if resolution.Kernel != ProxyKernelXray {
+		t.Fatalf("kernel = %q, want xray", resolution.Kernel)
 	}
 }
