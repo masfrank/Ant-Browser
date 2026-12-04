@@ -161,7 +161,7 @@ func SupportedKernelsForProtocol(protocol string, proxyConfig string, proxies []
 				return []string{ProxyKernelSingBox}
 			}
 		}
-		return []string{ProxyKernelXray}
+		return []string{ProxyKernelXray, ProxyKernelMihomo}
 	case "vmess", "vless", "trojan":
 		return []string{ProxyKernelXray, ProxyKernelMihomo}
 	case "ss", "shadowsocks":
