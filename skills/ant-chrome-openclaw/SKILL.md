@@ -22,7 +22,23 @@ This skill assumes a same-host setup:
 
 Read `references/setup.md` in this skill directory when the user is doing first-time setup, the browser profile is missing, or the launch endpoint cannot be reached.
 
-Read `references/http.md` in this skill directory when you need exact request patterns for health checks, launch requests, runtime control, profile CRUD, automation script APIs, or log inspection.
+## Prefer MCP when available
+
+Ant Browser 自带 MCP 端点（默认 `http://127.0.0.1:19876/mcp`，需在 `config.yaml` 里
+`mcp.enabled: true`）。如果当前客户端支持 MCP，**优先走 MCP 工具**，不要手写下面的 HTTP 调用：
+
+- 实例：`ant_instance_list` / `get` / `find` / `status` / `create` / `update` / `delete` / `start` / `stop`
+- 页面：`ant_page_tabs` / `open` / `snapshot` / `eval` / `click` / `type`
+
+MCP 有两条关键性质，HTTP 胶水做不到：
+
+1. 每个实例有自己的 `cdpUrl`（`/cdp/<profileId>/`），多窗口可以并行操作，
+   不需要抢「当前活动实例」。
+2. 开了 `launch_server.auth` 时，MCP 端点同样校验 `X-Ant-Api-Key`，没有免鉴权旁路。
+
+接入文档见仓库 `docs/mcp-server.md`。下文 HTTP 流程作为 MCP 不可用时的兜底。
+
+Read `references/http.md` in this skill directory when you need
 
 ## Defaults
 

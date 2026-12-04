@@ -196,7 +196,7 @@ func TestSelectorTrimsWhitespace(t *testing.T) {
 }
 
 func TestCreateInstanceRequiresName(t *testing.T) {
-	server := New(&fakeProvider{}, "test")
+	server := New(&fakeProvider{}, nil, "test")
 
 	if _, err := server.createInstance(createInstanceInput{}); err == nil {
 		t.Fatal("expected error for empty profileName")
@@ -273,7 +273,7 @@ func TestStopAndDeleteForwardProfileID(t *testing.T) {
 }
 
 func TestStartInstanceReturnsCDPURL(t *testing.T) {
-	server := New(&fakeProvider{}, "test")
+	server := New(&fakeProvider{}, nil, "test")
 
 	out, err := server.startInstance(StartInstanceInput{Selector: Selector{ProfileID: "p1"}})
 	if err != nil {
