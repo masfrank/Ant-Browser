@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	goruntime "runtime"
 	"testing"
 
 	"ant-chrome/backend/internal/config"
@@ -110,10 +111,14 @@ func TestHy2ChainRuntimeConfigRoutesThroughSecondHop(t *testing.T) {
 		t.Fatalf("second-hop detour = %v, want first-hop", got)
 	}
 
+	// 仓库里只有 Windows 版 bundled sing-box；跨平台跑这个校验只会拿到
+	// fork/exec permission denied 或 exec format error，与配置本身无关。
 	binary := filepath.Clean(filepath.Join("..", "..", "..", "bin", "sing-box.exe"))
-	if _, err := os.Stat(binary); err == nil {
-		if output, err := exec.Command(binary, "check", "-c", cfgPath).CombinedOutput(); err != nil {
-			t.Fatalf("bundled sing-box rejected HY2 chain config: %v\n%s", err, string(output))
+	if goruntime.GOOS == "windows" {
+		if _, err := os.Stat(binary); err == nil {
+			if output, err := exec.Command(binary, "check", "-c", cfgPath).CombinedOutput(); err != nil {
+				t.Fatalf("bundled sing-box rejected HY2 chain config: %v\n%s", err, string(output))
+			}
 		}
 	}
 }
