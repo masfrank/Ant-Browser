@@ -239,6 +239,8 @@ func (a *App) startupInitLaunchServer(log *logger.Logger) {
 		APIKey:  a.config.LaunchServer.Auth.APIKey,
 		Header:  a.config.LaunchServer.Auth.Header,
 	})
+	// MCP 端点必须在 Start() 之前挂载：buildHandler 只在启动时读取一次路由表。
+	a.mountMCPServer()
 	if err := a.launchServer.Start(); err != nil {
 		log.Error("LaunchServer 启动失败", logger.F("error", err))
 		return

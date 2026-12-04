@@ -9,6 +9,8 @@ import (
 const (
 	DefaultLaunchServerPort         = 19876
 	DefaultLaunchServerAPIKeyHeader = "X-Ant-Api-Key"
+	// DefaultMCPPath 是 MCP 端点的默认挂载路径，复用在 LaunchServer 端口上。
+	DefaultMCPPath                  = "/mcp"
 	DefaultAutomationInstallPolicy  = "on_demand"
 	DefaultAutomationNodeSource     = "auto"
 	DefaultAutomationNodeVersion    = "22.15.1"
@@ -31,6 +33,15 @@ type LaunchServerAuthConfig struct {
 	Enabled bool   `yaml:"enabled"`
 	APIKey  string `yaml:"api_key"`
 	Header  string `yaml:"header"`
+}
+
+// MCPConfig 控制 MCP 端点。
+//
+// 端点复用在 LaunchServer 的同一个端口上，只暴露工具能力，不新开监听；
+// 命名刻意与 launch_server 分开，避免把协议开关和 HTTP 服务配置混在一起。
+type MCPConfig struct {
+	Enabled bool   `yaml:"enabled"`
+	Path    string `yaml:"path,omitempty"`
 }
 
 type AutomationConfig struct {
@@ -103,6 +114,7 @@ type Config struct {
 	ProxyCheck         ProxyCheckConfig         `yaml:"proxy_check"`
 	ProxySourceRefresh ProxySourceRefreshConfig `yaml:"proxy_source_refresh,omitempty"`
 	LaunchServer       LaunchServerConfig       `yaml:"launch_server"`
+	MCP                MCPConfig                `yaml:"mcp,omitempty"`
 	Automation         AutomationConfig         `yaml:"automation"`
 	Backup             BackupConfig             `yaml:"backup"`
 	Update             UpdateConfig             `yaml:"update,omitempty"`
@@ -313,6 +325,23 @@ type BrowserConfig struct {
 	// ProxyGroupConnectors 按代理分组指定连接栈（xray/mihomo），优先于 default_connector_type。
 	// 未列出的分组跟随全局设置；键为分组名，值为 xray 或 mihomo。
 	ProxyGroupConnectors map[string]string `yaml:"proxy_group_connectors,omitempty" json:"proxyGroupConnectors,omitempty"`
+}
+
+// NormalizeMCPPath 把挂载路径归一化成以 "/" 开头且无尾斜线的形式。
+// 空值回落到默认值，避免因为配置写空而把端点挂到根路径。
+func NormalizeMCPPath(path string) string {
+	trimmed := strings.TrimSpace(path)
+	if trimmed == "" {
+		return DefaultMCPPath
+	}
+	if !strings.HasPrefix(trimmed, "/") {
+		trimmed = "/" + trimmed
+	}
+	trimmed = strings.TrimRight(trimmed, "/")
+	if trimmed == "" {
+		return DefaultMCPPath
+	}
+	return trimmed
 }
 
 // NormalizeProxyGroupConnectors 规范化分组连接栈映射：丢弃空分组与无效值，避免脏配置静默失效。

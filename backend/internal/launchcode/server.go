@@ -124,6 +124,36 @@ type LaunchServer struct {
 	activeID    string
 	activeName  string
 	apiAuth     APIAuthConfig
+
+	// mcpHandler / mcpPath 存放可选挂载的 MCP 端点。
+	// 为空表示未启用：该路径仍由兜底的 CDP 反向代理处理。
+	mcpMu      sync.RWMutex
+	mcpHandler http.Handler
+	mcpPath    string
+}
+
+// SetMCPHandler 挂载 MCP 端点。path 为空或 handler 为 nil 表示卸载。
+//
+// MCP 复用 LaunchServer 的端口与 localhost 限制，不新开监听端口；
+// 鉴权由 requiresAPIAuth 统一决定，避免出现绕过鉴权的后门。
+func (s *LaunchServer) SetMCPHandler(path string, handler http.Handler) {
+	cleanPath := strings.TrimSpace(path)
+	if cleanPath != "" && !strings.HasPrefix(cleanPath, "/") {
+		cleanPath = "/" + cleanPath
+	}
+	cleanPath = strings.TrimRight(cleanPath, "/")
+
+	s.mcpMu.Lock()
+	s.mcpPath = cleanPath
+	s.mcpHandler = handler
+	s.mcpMu.Unlock()
+}
+
+// mcpMount 返回当前挂载的 MCP 路径与处理器。
+func (s *LaunchServer) mcpMount() (string, http.Handler) {
+	s.mcpMu.RLock()
+	defer s.mcpMu.RUnlock()
+	return s.mcpPath, s.mcpHandler
 }
 
 // NewLaunchServer 创建 LaunchServer

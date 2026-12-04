@@ -81,6 +81,12 @@ launch_server:
         enabled: false
         api_key: ""
         header: X-Ant-Api-Key
+# MCP 端点：复用在 launch_server 的同一个端口上，供 Codex / Claude / Cursor 等客户端接入。
+# 开启后地址为 http://127.0.0.1:<launch_server.port><path>；
+# 若 launch_server.auth 开启，请求需带上同一个 X-Ant-Api-Key。
+mcp:
+    enabled: false
+    path: /mcp
 automation:
     enabled: true
     install_policy: on_demand

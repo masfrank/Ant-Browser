@@ -21,6 +21,11 @@ func (s *LaunchServer) buildMux() *http.ServeMux {
 	mux.HandleFunc("/api/launch/logs", s.handleLaunchLogs)
 	mux.HandleFunc("/api/launch/tasks", s.handleLaunchTasks)
 	mux.Handle("/api/launch/", s.trackLaunchTask(http.HandlerFunc(s.handleLaunch)))
+	// MCP 端点必须在兜底的 "/" 之前注册，否则会被当成 CDP 请求转发给 Chrome。
+	// 未启用时保持原行为：该路径仍归兜底处理器。
+	if path, handler := s.mcpMount(); path != "" && handler != nil {
+		mux.Handle(path, handler)
+	}
 	mux.HandleFunc("/", s.handleCDPProxy)
 	return mux
 }

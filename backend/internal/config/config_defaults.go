@@ -167,6 +167,7 @@ func normalizeConfig(config *Config) {
 	}
 	config.Browser.DefaultConnectorType = NormalizeBrowserConnectorType(config.Browser.DefaultConnectorType)
 	config.Browser.ProxyGroupConnectors = NormalizeProxyGroupConnectors(config.Browser.ProxyGroupConnectors)
+	config.MCP.Path = NormalizeMCPPath(config.MCP.Path)
 	if config.Browser.DefaultBookmarks == nil {
 		config.Browser.DefaultBookmarks = []BrowserBookmark{}
 	}
@@ -469,6 +470,10 @@ func DefaultConfig() *Config {
 				APIKey:  "",
 				Header:  DefaultLaunchServerAPIKeyHeader,
 			},
+		},
+		MCP: MCPConfig{
+			Enabled: false,
+			Path:    DefaultMCPPath,
 		},
 		Automation: AutomationConfig{
 			Enabled:               false,

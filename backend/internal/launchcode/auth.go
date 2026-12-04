@@ -67,7 +67,7 @@ func (s *LaunchServer) APIAuthEnabled() bool {
 
 func (s *LaunchServer) apiAuthMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasPrefix(r.URL.Path, "/api/") {
+		if !s.requiresAPIAuth(r.URL.Path) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -77,6 +77,21 @@ func (s *LaunchServer) apiAuthMiddleware(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// requiresAPIAuth 判断该路径是否必须携带 API Key。
+//
+// 除 /api/* 之外，MCP 端点也必须纳入：它同样能拿到完整的浏览器控制能力，
+// 如果保持开放，等于在同一个端口上留了一个绕过鉴权的后门。
+func (s *LaunchServer) requiresAPIAuth(path string) bool {
+	if strings.HasPrefix(path, "/api/") {
+		return true
+	}
+	mcpPath, handler := s.mcpMount()
+	if handler == nil || mcpPath == "" {
+		return false
+	}
+	return path == mcpPath || strings.HasPrefix(path, mcpPath+"/")
 }
 
 // authorizeAPIKey 在 API 认证生效时校验请求头里的 key，不通过就写 401 并返回 false。
