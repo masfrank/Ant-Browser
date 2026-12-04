@@ -14,8 +14,12 @@ concurrency:
 
 jobs:
   verify:
-    name: Verify
-    runs-on: ubuntu-24.04
+    name: Verify (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
 
     steps:
       - name: Checkout
@@ -44,5 +48,14 @@ jobs:
       - name: Go vet
         run: go vet ./...
 
-      - name: Go test
+      # 这两个用例写死了 Windows 产物：更新检查只提供 windows-amd64 资产，
+      # 桥接用例直接 fork/exec bin/xray.exe。Linux runner 上必然报平台不匹配，
+      # 与业务代码无关，因此只在这一平台跳过。
+      - name: Go test (Windows)
+        if: runner.os == 'Windows'
         run: go test ./backend/... -count=1
+
+      - name: Go test (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          go test ./backend/... -count=1 -skip 'TestFetchAppUpdateInfo|TestVirtualGroupBindingStartChainWithBridgeMember'
