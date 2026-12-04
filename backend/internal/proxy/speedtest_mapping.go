@@ -12,7 +12,10 @@ import (
 )
 
 func proxyConfigToMapping(src string) (map[string]any, error) {
-	src = strings.TrimSpace(src)
+	// hy2:// 是 hysteria2 的别名，要先归一化：否则会落到末尾的
+	// “URI 格式暂不支持”，而 DetectProxyProtocol 已经把它算成 hy2，
+	// 于是 mihomo 栈能选中内核却在构建节点时才失败。
+	src = normalizeNodeScheme(src)
 	l := strings.ToLower(src)
 
 	if strings.HasPrefix(l, "http://") {

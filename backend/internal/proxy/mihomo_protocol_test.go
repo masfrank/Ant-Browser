@@ -172,6 +172,21 @@ func TestMihomoNodeSupportsV2RayURIs(t *testing.T) {
 	}
 }
 
+func TestMihomoNodeAcceptsHy2Alias(t *testing.T) {
+	// DetectProxyProtocol 把 hy2:// 识别为 hy2 并允许 mihomo 栈，
+	// 节点构建必须能接受同一写法，不能只在 sing-box 那一侧生效。
+	node, err := buildMihomoNode("hy2://password@example.com:443?sni=example.com&insecure=1")
+	if err != nil {
+		t.Fatalf("buildMihomoNode returned error: %v", err)
+	}
+	if node["type"] != "hysteria2" {
+		t.Fatalf("type = %#v, want hysteria2", node["type"])
+	}
+	if _, err := adapter.ParseProxy(node); err != nil {
+		t.Fatalf("mihomo rejected converted node: %v", err)
+	}
+}
+
 func TestMihomoNodeSupportsHysteriaServerPortRanges(t *testing.T) {
 	node, err := buildMihomoNode("hysteria2://password@example.com:443?mport=443-445&sni=sni.example.com")
 	if err != nil {
