@@ -56,6 +56,12 @@ update:
   verify_checksum: true
 launch_server:
   port: 19876
+# MCP 端点：复用在启动服务的同一个端口上，供 Codex / Claude / Cursor 等客户端接入。
+# 开启后地址为 http://127.0.0.1:<launch_server.port><path>；
+# 若 launch_server.auth 开启，请求需带上同一把 API Key。
+mcp:
+  enabled: false
+  path: /mcp
 automation:
   enabled: false
   install_policy: on_demand
