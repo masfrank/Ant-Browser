@@ -58,6 +58,9 @@ func ResolveMCPClientEndpoint(cfg *config.Config) MCPClientEndpoint {
 	return endpoint
 }
 
+// 编译期确认 App 实现了页面驱动能力，签名漂移时立刻暴露。
+var _ mcpserver.PageProvider = (*App)(nil)
+
 // mountMCPServer 按配置把 MCP 端点挂到 LaunchServer 上。
 //
 // 未启用时显式卸载，保证「关掉开关」这件事真的生效，
