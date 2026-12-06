@@ -253,6 +253,38 @@ func TestProfileInputKeepsExistingFieldsOnUpdate(t *testing.T) {
 	}
 }
 
+func TestUpdateInstanceKeepsExistingFields(t *testing.T) {
+	// 只改标签不应该清空代理绑定、内核与启动参数。
+	existing := &browser.Profile{
+		ProfileId:   "p1",
+		ProfileName: "old",
+		UserDataDir: "/data/old",
+		CoreId:      "core-1",
+		ProxyId:     "proxy-1",
+		ProxyMode:   "fixed",
+		LaunchArgs:  []string{"--lang=zh-CN"},
+		Tags:        []string{"old-tag"},
+	}
+	provider := &fakeProvider{found: existing}
+	server := New(provider, nil, "test")
+
+	if _, err := server.updateInstance(updateInstanceInput{
+		ProfileID:        "p1",
+		ProfileInputView: ProfileInputView{Tags: []string{"new-tag"}},
+	}); err != nil {
+		t.Fatalf("updateInstance returned error: %v", err)
+	}
+	if provider.lastInput.ProxyId != "proxy-1" || provider.lastInput.CoreId != "core-1" {
+		t.Fatalf("existing bindings were cleared: %#v", provider.lastInput)
+	}
+	if len(provider.lastInput.Tags) != 1 || provider.lastInput.Tags[0] != "new-tag" {
+		t.Fatalf("tags = %#v, want the new tag", provider.lastInput.Tags)
+	}
+	if provider.lastInput.UserDataDir != "/data/old" {
+		t.Fatalf("userDataDir = %q, want /data/old", provider.lastInput.UserDataDir)
+	}
+}
+
 func TestStopAndDeleteForwardProfileID(t *testing.T) {
 	provider := &fakeProvider{}
 	server := New(provider, nil, "test")

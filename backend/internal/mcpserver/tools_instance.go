@@ -217,7 +217,13 @@ func (s *Server) updateInstance(input updateInstanceInput) (ProfileWriteOutput, 
 	if profileID == "" {
 		return ProfileWriteOutput{}, newInputError("profileId 不能为空")
 	}
-	profile, code, err := s.provider.UpdateProfile(profileID, input.toProfileInput(nil), input.LaunchCode)
+	// 先取当前值，未填写的字段才可能沿用原值。
+	// 不传 previous 会把代理绑定、内核、启动参数等全部清空。
+	current, err := s.provider.StatusProfile(profileID)
+	if err != nil {
+		return ProfileWriteOutput{}, err
+	}
+	profile, code, err := s.provider.UpdateProfile(profileID, input.toProfileInput(current), input.LaunchCode)
 	if err != nil {
 		return ProfileWriteOutput{}, err
 	}
