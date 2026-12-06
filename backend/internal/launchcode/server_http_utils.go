@@ -25,6 +25,26 @@ func (s *LaunchServer) localhostMiddleware(next http.Handler) http.Handler {
 	})
 }
 
+// handleFallback 处理所有未被具体路由命中的请求。
+//
+// MCP 端点与 CDP 反代共用同一端口，因此要先判断 MCP：
+// 否则 /mcp 会被当成调试请求转发给 Chrome。
+func (s *LaunchServer) handleFallback(w http.ResponseWriter, r *http.Request) {
+	if path, handler := s.mcpMount(); handler != nil && mcpPathMatches(path, r.URL.Path) {
+		handler.ServeHTTP(w, r)
+		return
+	}
+	s.handleCDPProxy(w, r)
+}
+
+// mcpPathMatches 判断请求路径是否属于已挂载的 MCP 端点。
+func mcpPathMatches(mountPath string, requestPath string) bool {
+	if mountPath == "" {
+		return false
+	}
+	return requestPath == mountPath || strings.HasPrefix(requestPath, mountPath+"/")
+}
+
 // handleCDPProxy 将统一端口上的非 /api 请求转发到当前活动实例的 CDP 端口。
 // 开启 API 认证时同样要求 key：拿到 CDP 就等于拿到整个浏览器。
 func (s *LaunchServer) handleCDPProxy(w http.ResponseWriter, r *http.Request) {

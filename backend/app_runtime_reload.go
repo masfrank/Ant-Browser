@@ -48,6 +48,9 @@ func (a *App) ReloadConfig() error {
 			APIKey:  cfg.LaunchServer.Auth.APIKey,
 			Header:  cfg.LaunchServer.Auth.Header,
 		})
+		// 配置里可能刚改过 mcp.enabled / mcp.path，
+		// 不重新挂载会让「配置已开启但端点不存在」。
+		a.mountMCPServer()
 	}
 	if a.automationMgr != nil {
 		a.automationMgr.SetConfig(cfg)

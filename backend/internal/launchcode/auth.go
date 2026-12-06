@@ -88,10 +88,10 @@ func (s *LaunchServer) requiresAPIAuth(path string) bool {
 		return true
 	}
 	mcpPath, handler := s.mcpMount()
-	if handler == nil || mcpPath == "" {
+	if handler == nil {
 		return false
 	}
-	return path == mcpPath || strings.HasPrefix(path, mcpPath+"/")
+	return mcpPathMatches(mcpPath, path)
 }
 
 // authorizeAPIKey 在 API 认证生效时校验请求头里的 key，不通过就写 401 并返回 false。

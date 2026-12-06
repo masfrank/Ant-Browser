@@ -83,6 +83,45 @@ func TestMCPEndpointOpenWhenAuthDisabled(t *testing.T) {
 	}
 }
 
+// 运行期挂载必须立即生效：配置重载后开启 MCP 不应该要求重启进程。
+func TestMCPMountedAfterHandlerBuiltIsReachable(t *testing.T) {
+	server := NewLaunchServer(nil, nil, nil, 0)
+	handler := NewTestHandler(server)
+
+	mcp := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("mcp-ok"))
+	})
+	server.SetMCPHandler("/mcp", mcp)
+
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/mcp", nil))
+	if recorder.Code != http.StatusOK || recorder.Body.String() != "mcp-ok" {
+		t.Fatalf("late mount not applied: status=%d body=%q", recorder.Code, recorder.Body.String())
+	}
+
+	// 改路径后旧路径必须回到兑底行为，新路径生效。
+	server.SetMCPHandler("/mcp2", mcp)
+	old := httptest.NewRecorder()
+	handler.ServeHTTP(old, httptest.NewRequest(http.MethodPost, "/mcp", nil))
+	if old.Code != http.StatusServiceUnavailable {
+		t.Fatalf("old path status = %d, want 503 from the CDP fallback", old.Code)
+	}
+	fresh := httptest.NewRecorder()
+	handler.ServeHTTP(fresh, httptest.NewRequest(http.MethodPost, "/mcp2", nil))
+	if fresh.Code != http.StatusOK {
+		t.Fatalf("new path status = %d, want 200", fresh.Code)
+	}
+
+	// 卸载后必须真的不可访问，避免“关掉开关仍然开放”。
+	server.SetMCPHandler("", nil)
+	unmounted := httptest.NewRecorder()
+	handler.ServeHTTP(unmounted, httptest.NewRequest(http.MethodPost, "/mcp2", nil))
+	if unmounted.Code != http.StatusServiceUnavailable {
+		t.Fatalf("unmounted status = %d, want 503", unmounted.Code)
+	}
+}
+
 // 自定义路径同样要挂载并被鉴权覆盖。
 func TestMCPCustomPathMountedAndGuarded(t *testing.T) {
 	server := newMCPTestServer("mcp-custom/")
